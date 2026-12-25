@@ -1,14 +1,23 @@
 # Catedral de Carne (*Cathedral of Flesh*) — Web Build
 
-Versión jugable en navegador (Godot 4.7.2 HTML5 / WebAssembly, single-threaded) del MVP **v0.2.0-mvp**.
+Versión jugable en navegador (Godot 4.7.2 HTML5 / WebAssembly, single-threaded) de **v0.2.1-alpha** (Souls-lite Action RPG).
 
 - **Jugar online:** https://semestralindiegames.github.io/cathedral-of-flesh-web/
 
+### Novedades `v0.2.1-alpha`
+- **Combate:** combo de espada de 3 golpes (recarga Fervor), Arco (`1` Fervor), Fuego explosivo con Quemadura DoT (`2` Fervor), Dash con i-frames y Dash Perfecto (`+1` Fervor).
+- **Progresión Souls-lite:** Esencia, `BloodDrop` recuperable al morir, Altar con mejoras permanentes (Vitalidad / Poder / Fervor), 5 reliquias pasivas con 2 ranuras equipables y autoguardado `save_v1.json`.
+- **Mapa expandido:** Catedral-Fábrica de 9 salas interconectadas, barreras orgánicas quemables, interruptor de arco, atajo circular, 5 estelas de lore y pestaña `MAPA` en el inventario.
+- **Enemigos y Jefe:** `IronHusk` (armadura frontal + variante Élite en Cripta de Ceniza), `FleshLeech` (parasitario con sifón de icor) y `BiomechanicalSpider` mejorado (arco de telegrafía y Fase 2 acelerada).
+- **Audio y Ajustes:** sliders persistidos `Master`/`SFX`/`Music` en Menú Principal y Pausa + nuevos SFX procedurales (`iron_clang`, `husk_slam`, `leech_siphon`).
+- **Correcciones `v0.2.1-alpha`:** colisión física de proyectiles restaurada (`BurnableBarrier`, `BowSwitch` y muros), hitbox de `BowSwitch` alineado (`y = -6.0`, radio `14.0`) y corrección de texto `"Ala del Horno"`.
+
 ### Controles
 - `WASD` / Flechas: Moverse
-- `Click Izq` / `Espacio` / `J`: Combo cuerpo a cuerpo (2 golpes)
-- `Click Der` / `Q` / `L`: Disparar Virote de Hueso
-- `Shift` / `K`: Dash con invulnerabilidad
-- `E`: Interactuar (cofres, altar, puerta)
+- `Click Izq` / `Espacio` / `J`: Combo de espada de 3 golpes (recarga Fervor)
+- `Click Der` / `Q` / `L`: Disparar Arco (`1` Fervor)
+- `Click Medio` / `C` / `2` / `U`: Fuego Explosivo (`2` Fervor)
+- `Shift` / `K`: Dash con invulnerabilidad (Dash Perfecto `+1` Fervor)
+- `E`: Interactuar (cofres, altar, puertas, estelas)
 - `F` / `1`: Usar Vial de Icor
-- `I` / `Tab`: Inventario | `Esc`: Pausa
+- `I` / `Tab`: Inventario y Mapa | `Esc`: Pausa y Ajustes

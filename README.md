@@ -1,9 +1,16 @@
 # Catedral de Carne (*Cathedral of Flesh*) — Web Build
 
-Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.1`** (Dark-fantasy Souls-lite Action RPG).
+Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.2`** (Dark-fantasy Souls-lite Action RPG).
 
 - **Jugar online:** https://semestralindiegames.github.io/cathedral-of-flesh-web/
 - **Probar controles táctiles en escritorio:** añadir `?touch` a la URL.
+
+### Novedades `v0.7.2` (resolución móvil, shader/UI optimizados, ícono fullscreen y audio móvil)
+- **Cap real de resolución móvil (`#canvas-scaler`):** evita que `winit` renderice a resolución física DPR 2×/3× (~3M px), limitando el canvas a un máximo de `680×380` en móvil (y `1×` CSS px en pantallas HiDPI de escritorio) preservando la alineación exacta del puntero.
+- **Bundle WebAssembly un 24% más liviano:** eliminadas features no usadas de Bevy (`bevy_pbr`, `bevy_post_process`, `bevy_anti_alias`, `bevy_gizmos_render`, `bevy_scene`, `debug`), bajando de `51.2 MiB` (`~12.1 MiB` gzip) a **`39.0 MiB` (`~9.5 MiB` gzip)**.
+- **Iluminación 2D y CPU más livianas:** tope de `10` luces dinámicas en `wasm32`, shader `lighting_2d.wesl` con descarte por distancia² antes de `sqrt` y falloff polinómico sin ramas, viñeta duplicada del HUD eliminada y actualizaciones de UI/animaciones/enemigos solo al cambiar valores.
+- **Ícono claro de pantalla completa:** reemplaza `"FS"` por íconos SVG de expandir/contraer (con soporte WebKit y ocultamiento automático si el navegador no soporta la API).
+- **Audio desbloqueado en móvil:** intercepta y desbloquea el `AudioContext` de WebAudio (`resume()` + buffer silencioso inicial) en fase de captura en el primer gesto táctil/teclado y al volver a la pestaña.
 
 ### Novedades `v0.7.1` (rendimiento web, UI responsiva y controles móviles)
 - **Batching de tiles por chunks (`16×16` `Mesh2d`):** reemplaza ~28,000 sprites individuales en la Catedral y 1,500 en la Arena por ~60 mallas agrupadas con material compartido.

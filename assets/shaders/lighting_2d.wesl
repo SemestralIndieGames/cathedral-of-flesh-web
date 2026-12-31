@@ -1,7 +1,7 @@
 import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;
 
 struct GpuPointLight {
-    // xy = world pos, z = radius, w = tight (0.0 soft, 1.0 tight)
+    // xy = world pos, z = inv_radius, w = tight (0.0 soft, 1.0 tight)
     pos_radius_tight: vec4<f32>,
     // rgb = linear color, w = energy
     color_energy: vec4<f32>,
@@ -18,29 +18,6 @@ struct LightingUniforms {
 @group(constants::MATERIAL_BIND_GROUP) @binding(0)
 var<uniform> lighting: LightingUniforms;
 
-fn falloff_soft(d: f32) -> f32 {
-    if d >= 1.0 {
-        return 0.0;
-    }
-    if d <= 0.35 {
-        return mix(1.0, 0.65, d / 0.35);
-    }
-    if d <= 0.72 {
-        return mix(0.65, 0.20, (d - 0.35) / 0.37);
-    }
-    return mix(0.20, 0.0, (d - 0.72) / 0.28);
-}
-
-fn falloff_tight(d: f32) -> f32 {
-    if d >= 1.0 {
-        return 0.0;
-    }
-    if d <= 0.45 {
-        return mix(1.0, 0.45, d / 0.45);
-    }
-    return mix(0.45, 0.0, (d - 0.45) / 0.55);
-}
-
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var accum = lighting.ambient.rgb;
@@ -49,12 +26,17 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     for (var i: u32 = 0u; i < count; i = i + 1u) {
         let light = lighting.lights[i];
-        let radius = max(light.pos_radius_tight.z, 1.0);
-        let d = length(world_pos - light.pos_radius_tight.xy) / radius;
-        if d < 1.0 {
-            let f = select(falloff_soft(d), falloff_tight(d), light.pos_radius_tight.w > 0.5);
-            accum = accum + light.color_energy.rgb * (light.color_energy.w * f);
+        let delta = (world_pos - light.pos_radius_tight.xy) * light.pos_radius_tight.z;
+        let d2 = dot(delta, delta);
+        if d2 >= 1.0 {
+            continue;
         }
+        let t = 1.0 - sqrt(d2);
+        let t2 = t * t;
+        let soft = t2 * (1.2 - 0.2 * t);
+        let tight = t2 * t;
+        let f = select(soft, tight, light.pos_radius_tight.w > 0.5);
+        accum = accum + light.color_energy.rgb * (light.color_energy.w * f);
     }
 
     // Clamp accumulated radiance non-negative before tone curve to guard against NaN/underflow.

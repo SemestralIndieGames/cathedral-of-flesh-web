@@ -1,9 +1,15 @@
 # Catedral de Carne (*Cathedral of Flesh*) — Web Build
 
-Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.2`** (Dark-fantasy Souls-lite Action RPG).
+Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.3`** (Dark-fantasy Souls-lite Action RPG).
 
 - **Jugar online:** https://semestralindiegames.github.io/cathedral-of-flesh-web/
 - **Probar controles táctiles en escritorio:** añadir `?touch` a la URL.
+
+### Novedades `v0.7.3` (motor WebAudio nativo sin cortes ni repeticiones)
+- **Eliminado el bucle/corte de audio en web y móvil:** reemplazado `cpal`/`rodio` en `wasm32` (cuyos buffers de `46 ms` en el hilo principal se solapaban en eco permanente si un frame tardaba > `46 ms`) por un motor **WebAudio nativo** con reloj de hardware (`AudioBufferSourceNode` con `loop = true`).
+- **Respaldo `.mp3` automático para Safari:** pistas `.ogg` para Chrome/Android/Firefox (looping sin costuras) y fallback automático a `.mp3` en iOS/macOS Safari.
+- **Bundle aún más liviano:** sin `bevy_audio`/`rodio`/`cpal`/`symphonia` en WASM, bajando de `39.0 MiB` (`~9.5 MiB` gzip) a **`38.1 MiB` (`~9.2 MiB` gzip)**.
+- **Transiciones suaves:** fades de `0.45s`/`0.55s`, ducking en menús/overlays, pitch dinámico en combates, tope de `12` voces SFX simultáneas y `suspend`/`resume` automático en `visibilitychange`.
 
 ### Novedades `v0.7.2` (resolución móvil, shader/UI optimizados, ícono fullscreen y audio móvil)
 - **Cap real de resolución móvil (`#canvas-scaler`):** evita que `winit` renderice a resolución física DPR 2×/3× (~3M px), limitando el canvas a un máximo de `680×380` en móvil (y `1×` CSS px en pantallas HiDPI de escritorio) preservando la alineación exacta del puntero.

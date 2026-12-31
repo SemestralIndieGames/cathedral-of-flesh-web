@@ -506,68 +506,302 @@
   </div>
 
   <script>
-    // Mobile WebAudio unlocker (runs before WASM init so cpal's AudioContext is tracked).
+    // Hardware-clocked native WebAudio engine (replaces cpal/rodio on wasm32 to eliminate 46ms stuttering).
     (function () {
-      const tracked = new Set();
-      const metaMap = new WeakMap();
       const NativeAC = window.AudioContext || window.webkitAudioContext;
+      const canPlayOgg = Boolean(
+        document.createElement("audio").canPlayType?.('audio/ogg; codecs="vorbis"')
+      );
 
-      if (NativeAC) {
-        const register = (ctx) => {
-          if (!ctx || tracked.has(ctx)) return;
-          tracked.add(ctx);
-          metaMap.set(ctx, { primed: false });
+      let ctx = null;
+      let masterGain = null;
+      let iosPrimed = false;
+      let desiredMusic = null; // { track, volume, pitch }
+      let activeMusic = null;  // { track, source, gain }
+      let musicRequestId = 0;
+      let loadingMusicReqId = -1;
+      let activeSfxVoices = 0;
+      const MAX_SFX_VOICES = 12;
+
+      const rawCache = new Map();
+      const decodedCache = new Map();
+      const decodeInFlight = new Map();
+
+      const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+
+      const ensureContext = () => {
+        if (!NativeAC) return null;
+        if (!ctx || ctx.state === "closed") {
           try {
+            ctx = new NativeAC();
+            masterGain = ctx.createGain();
+            masterGain.gain.value = 1.0;
+            masterGain.connect(ctx.destination);
+            iosPrimed = false;
             ctx.addEventListener?.("statechange", () => {
-              if (ctx.state === "closed") {
-                tracked.delete(ctx);
-              } else if (ctx.state !== "running") {
-                const m = metaMap.get(ctx);
-                if (m) m.primed = false;
+              if (!ctx) return;
+              if (ctx.state === "running") {
+                maybeStartDesiredMusic();
+              } else if (ctx.state !== "closed") {
+                iosPrimed = false;
               }
             });
-          } catch (_) {}
-        };
-
-        try {
-          class TrackedAudioContext extends NativeAC {
-            constructor(...args) {
-              super(...args);
-              register(this);
-            }
+          } catch (_) {
+            return null;
           }
-          window.AudioContext = TrackedAudioContext;
-        } catch (_) {
-          window.AudioContext = NativeAC;
         }
-      }
+        return ctx;
+      };
+
+      const fetchRaw = (url) => {
+        if (!rawCache.has(url)) {
+          const p = fetch(url)
+            .then((r) => {
+              if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+              return r.arrayBuffer();
+            })
+            .catch((err) => {
+              rawCache.delete(url);
+              throw err;
+            });
+          rawCache.set(url, p);
+        }
+        return rawCache.get(url);
+      };
+
+      const decodeFromUrl = async (cacheKey, url) => {
+        if (decodedCache.has(cacheKey)) return decodedCache.get(cacheKey);
+        if (decodeInFlight.has(cacheKey)) return decodeInFlight.get(cacheKey);
+        const ac = ensureContext();
+        if (!ac) throw new Error("No AudioContext");
+        const p = (async () => {
+          const raw = await fetchRaw(url);
+          const audioBuf = await ac.decodeAudioData(raw.slice(0));
+          decodedCache.set(cacheKey, audioBuf);
+          return audioBuf;
+        })().finally(() => {
+          decodeInFlight.delete(cacheKey);
+        });
+        decodeInFlight.set(cacheKey, p);
+        return p;
+      };
+
+      const loadMusicBuffer = async (track) => {
+        const cacheKey = `music:${track}`;
+        if (decodedCache.has(cacheKey)) return decodedCache.get(cacheKey);
+        const primaryUrl = `./assets/audio/music/${track}.${canPlayOgg ? "ogg" : "mp3"}`;
+        try {
+          return await decodeFromUrl(cacheKey, primaryUrl);
+        } catch (err) {
+          if (canPlayOgg) {
+            return await decodeFromUrl(cacheKey, `./assets/audio/music/${track}.mp3`);
+          }
+          throw err;
+        }
+      };
+
+      const loadSfxBuffer = (key) => {
+        const cacheKey = `sfx:${key}`;
+        return decodeFromUrl(cacheKey, `./assets/audio/sfx/${key}.wav`);
+      };
+
+      const stopNodeLater = (source, gain, delaySec) => {
+        try {
+          if (delaySec > 0) {
+            source.stop(ctx ? ctx.currentTime + delaySec : 0);
+          } else {
+            source.stop();
+          }
+        } catch (_) {}
+        const cleanup = () => {
+          try { source.disconnect(); } catch (_) {}
+          try { gain.disconnect(); } catch (_) {}
+        };
+        source.onended = cleanup;
+        setTimeout(cleanup, Math.ceil((delaySec + 0.15) * 1000));
+      };
+
+      const fadeOutActiveMusic = (durationSec) => {
+        if (!activeMusic) return;
+        const prev = activeMusic;
+        activeMusic = null;
+        if (!ctx || ctx.state !== "running") {
+          stopNodeLater(prev.source, prev.gain, 0);
+          return;
+        }
+        const now = ctx.currentTime;
+        const d = Math.max(0.05, durationSec);
+        try {
+          const g = prev.gain.gain;
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(Math.max(0.0001, g.value), now);
+          g.linearRampToValueAtTime(0.0001, now + d);
+        } catch (_) {}
+        stopNodeLater(prev.source, prev.gain, d + 0.03);
+      };
+
+      const startMusicNow = async (track, reqId) => {
+        if (loadingMusicReqId === reqId) return;
+        loadingMusicReqId = reqId;
+        let audioBuf;
+        try {
+          audioBuf = await loadMusicBuffer(track);
+        } catch (_) {
+          if (loadingMusicReqId === reqId) loadingMusicReqId = -1;
+          return;
+        }
+        if (loadingMusicReqId === reqId) loadingMusicReqId = -1;
+        if (reqId !== musicRequestId || !desiredMusic || desiredMusic.track !== track) return;
+        if (!ctx || ctx.state !== "running" || !masterGain) return;
+
+        // Guarantee no duplicate music node is playing.
+        if (activeMusic) {
+          fadeOutActiveMusic(0.2);
+        }
+
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.loop = true;
+        src.playbackRate.value = clamp(desiredMusic.pitch, 0.75, 1.25);
+
+        const gain = ctx.createGain();
+        const targetVol = Math.max(0.0001, clamp(desiredMusic.volume, 0, 2));
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(targetVol, now + 0.45);
+
+        src.connect(gain);
+        gain.connect(masterGain);
+        src.start(0);
+
+        activeMusic = { track, source: src, gain };
+      };
+
+      const maybeStartDesiredMusic = () => {
+        if (!desiredMusic || !ctx || ctx.state !== "running") return;
+        if (activeMusic && activeMusic.track === desiredMusic.track) return;
+        if (loadingMusicReqId === musicRequestId) return;
+        startMusicNow(desiredMusic.track, musicRequestId);
+      };
 
       const unlock = () => {
-        for (const ctx of tracked) {
-          if (ctx.state === "closed") {
-            tracked.delete(ctx);
-            continue;
-          }
-          if (ctx.state !== "running") {
+        const ac = ensureContext();
+        if (!ac) return;
+        if (ac.state !== "running") {
+          try {
+            const p = ac.resume?.();
+            p?.then?.(() => maybeStartDesiredMusic())?.catch?.(() => {});
+          } catch (_) {}
+          if (!iosPrimed) {
+            iosPrimed = true;
             try {
-              const p = ctx.resume?.();
-              p?.catch?.(() => {});
-            } catch (_) {}
-            const m = metaMap.get(ctx);
-            if (m && !m.primed) {
-              m.primed = true;
-              try {
-                const buf = ctx.createBuffer(1, 1, 22050);
-                const src = ctx.createBufferSource();
-                src.buffer = buf;
-                src.connect(ctx.destination);
-                src.start(0);
-              } catch (_) {
-                m.primed = false;
-              }
+              const buf = ac.createBuffer(1, 1, 22050);
+              const src = ac.createBufferSource();
+              src.buffer = buf;
+              src.connect(ac.destination);
+              src.start(0);
+            } catch (_) {
+              iosPrimed = false;
             }
           }
+        } else {
+          maybeStartDesiredMusic();
         }
+      };
+
+      const playDecodedSfx = (audioBuf, volume, speed) => {
+        if (!ctx || ctx.state !== "running" || !masterGain) return;
+        if (activeSfxVoices >= MAX_SFX_VOICES) return;
+        activeSfxVoices++;
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.playbackRate.value = clamp(speed, 0.5, 2.0);
+        const gain = ctx.createGain();
+        gain.gain.value = clamp(volume, 0, 2);
+        src.connect(gain);
+        gain.connect(masterGain);
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          activeSfxVoices = Math.max(0, activeSfxVoices - 1);
+          try { src.disconnect(); } catch (_) {}
+          try { gain.disconnect(); } catch (_) {}
+        };
+        src.onended = finish;
+        try {
+          src.start(0);
+        } catch (_) {
+          finish();
+        }
+      };
+
+      window.__cathedralAudio = {
+        playSfx(key, volume, speed) {
+          if (!key) return;
+          const url = `./assets/audio/sfx/${key}.wav`;
+          if (!ctx || ctx.state !== "running") {
+            fetchRaw(url).catch(() => {});
+            return;
+          }
+          if (activeSfxVoices >= MAX_SFX_VOICES) return;
+          const cacheKey = `sfx:${key}`;
+          if (decodedCache.has(cacheKey)) {
+            playDecodedSfx(decodedCache.get(cacheKey), volume, speed);
+            return;
+          }
+          const startMs = performance.now();
+          loadSfxBuffer(key)
+            .then((audioBuf) => {
+              if (performance.now() - startMs < 350) {
+                playDecodedSfx(audioBuf, volume, speed);
+              }
+            })
+            .catch(() => {});
+        },
+        playMusic(track, volume, pitch) {
+          if (!track) return;
+          const vol = clamp(volume, 0, 2);
+          const spd = clamp(pitch || 1.0, 0.75, 1.25);
+          if (desiredMusic && desiredMusic.track === track) {
+            desiredMusic.volume = vol;
+            desiredMusic.pitch = spd;
+            if (activeMusic && activeMusic.track === track && ctx) {
+              activeMusic.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.04);
+              activeMusic.source.playbackRate.setTargetAtTime(spd, ctx.currentTime, 0.05);
+            } else {
+              maybeStartDesiredMusic();
+            }
+            return;
+          }
+          desiredMusic = { track, volume: vol, pitch: spd };
+          const reqId = ++musicRequestId;
+          fadeOutActiveMusic(0.55);
+          // Warm-fetch immediately so decoding starts as soon as AudioContext unlocks.
+          fetchRaw(`./assets/audio/music/${track}.${canPlayOgg ? "ogg" : "mp3"}`).catch(() => {});
+          if (ctx && ctx.state === "running") {
+            startMusicNow(track, reqId);
+          }
+        },
+        stopMusic() {
+          desiredMusic = null;
+          ++musicRequestId;
+          fadeOutActiveMusic(0.55);
+        },
+        setMusicVolume(volume) {
+          const vol = clamp(volume, 0, 2);
+          if (desiredMusic) desiredMusic.volume = vol;
+          if (activeMusic && ctx && ctx.state === "running") {
+            activeMusic.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.04);
+          }
+        },
+        setMusicPitch(pitch) {
+          const spd = clamp(pitch, 0.75, 1.25);
+          if (desiredMusic) desiredMusic.pitch = spd;
+          if (activeMusic && ctx && ctx.state === "running") {
+            activeMusic.source.playbackRate.setTargetAtTime(spd, ctx.currentTime, 0.05);
+          }
+        },
       };
 
       const events = ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "click", "keydown"];
@@ -575,13 +809,11 @@
         window.addEventListener(evt, unlock, { capture: true, passive: true });
       }
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
-          for (const ctx of tracked) {
-            if (ctx.state !== "running") {
-              const m = metaMap.get(ctx);
-              if (m) m.primed = false;
-            }
-          }
+        if (!ctx || ctx.state === "closed") return;
+        if (document.hidden) {
+          try { ctx.suspend?.()?.catch?.(() => {}); } catch (_) {}
+        } else {
+          iosPrimed = false;
           unlock();
         }
       });

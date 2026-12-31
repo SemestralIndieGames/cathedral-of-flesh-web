@@ -1,8 +1,15 @@
 # Catedral de Carne (*Cathedral of Flesh*) — Web Build
 
-Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.0`** (Dark-fantasy Souls-lite Action RPG).
+Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.1`** (Dark-fantasy Souls-lite Action RPG).
 
 - **Jugar online:** https://semestralindiegames.github.io/cathedral-of-flesh-web/
+- **Probar controles táctiles en escritorio:** añadir `?touch` a la URL.
+
+### Novedades `v0.7.1` (rendimiento web, UI responsiva y controles móviles)
+- **Batching de tiles por chunks (`16×16` `Mesh2d`):** reemplaza ~28,000 sprites individuales en la Catedral y 1,500 en la Arena por ~60 mallas agrupadas con material compartido.
+- **Optimización WebGL2:** `Msaa::Off` en todas las cámaras 2D, DPR fijado a `1.0` en `wasm32`, límite de `20` luces dinámicas activas, reducción de brasas ambientales a `10` y compilación `opt-level = 2` (`51.2 MiB` raw / `~12.1 MiB` gzip).
+- **UI responsiva (`UiScale`):** escalado automático al tamaño del viewport (`0.55×`–`1.15×`) y canvas a pantalla completa (`100dvw × 100dvh`).
+- **Controles táctiles exclusivos para móvil:** detección automática por `pointer: coarse` / dispositivo móvil (o `?touch`), joystick analógico multitáctil con `setPointerCapture`, arco de botones (`ATK`, `DASH`, `ARCO`, `FUEGO`, `CURA`, `E`), barra superior (`MAPA`, `PAUSA`, `PAD`, `FS`) y aviso descartable de rotación en vertical.
 
 ### Novedades `v0.7.0` (migración completa a Rust + Bevy)
 - **Motor Rust + Bevy 0.20.1 (`wasm32-unknown-unknown`):** renderizado pixel-art `480×270`, shader 2D de iluminación `lighting_2d.wesl` con curva Reinhard, audio WAV/OGG y guardado automático en `localStorage` del navegador.

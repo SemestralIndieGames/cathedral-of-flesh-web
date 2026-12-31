@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>Cathedral of Flesh — Catedral de Carne</title>
   <style>
     :root {
@@ -13,21 +15,30 @@
       --bone: #e4d2aa;
       --muted: #8b8294;
       --blood: #b82924;
+      --cyan: #20d6c7;
+      --fire: #fa6a0a;
+      --heal: #9cdb43;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       background: radial-gradient(circle at 50% 45%, #160d14 0%, var(--bg) 72%);
       color: var(--bone);
       font-family: "Courier New", Courier, monospace;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -44,6 +55,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
     }
 
     #cathedral-canvas {
@@ -51,6 +63,7 @@
       width: 100% !important;
       height: 100% !important;
       outline: none;
+      touch-action: none;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
@@ -66,7 +79,7 @@
       gap: 14px;
       padding: 24px;
       text-align: center;
-      z-index: 10;
+      z-index: 30;
       transition: opacity 0.35s ease;
     }
 
@@ -76,14 +89,14 @@
     }
 
     #loading h1 {
-      font-size: clamp(18px, 2.8vw, 30px);
+      font-size: clamp(18px, 3.2vw, 30px);
       letter-spacing: 0.18em;
       color: var(--gold);
       text-shadow: 0 2px 10px rgba(184, 41, 36, 0.45);
     }
 
     #loading .subtitle {
-      font-size: clamp(11px, 1.4vw, 14px);
+      font-size: clamp(11px, 1.5vw, 14px);
       letter-spacing: 0.12em;
       color: var(--muted);
     }
@@ -148,6 +161,237 @@
       max-height: none;
       border: none;
     }
+
+    /* Mobile-only layout and controls */
+    #touch-controls,
+    #rotate-hint,
+    #mobile-top-bar {
+      display: none;
+    }
+
+    body.is-mobile #stage {
+      width: 100vw;
+      width: 100dvw;
+      height: 100vh;
+      height: 100dvh;
+      aspect-ratio: auto;
+      border: none;
+      box-shadow: none;
+    }
+
+    body.is-mobile #bar {
+      display: none;
+    }
+
+    body.is-mobile #mobile-top-bar {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 25;
+      pointer-events: auto;
+    }
+
+    .util-btn {
+      background: rgba(16, 12, 18, 0.78);
+      color: var(--bone);
+      border: 1px solid rgba(212, 162, 62, 0.65);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.05em;
+      touch-action: none;
+    }
+
+    .util-btn.active {
+      background: rgba(58, 32, 42, 0.9);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    body.is-mobile #touch-controls {
+      position: fixed;
+      inset: 0;
+      display: block;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    body.is-mobile.pad-hidden #touch-controls {
+      display: none;
+    }
+
+    #joy-base {
+      position: fixed;
+      left: max(18px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(28, 22, 34, 0.32) 0%, rgba(12, 10, 14, 0.58) 100%);
+      border: 2px solid rgba(212, 162, 62, 0.48);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joy-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(228, 210, 170, 0.68), rgba(143, 114, 44, 0.6));
+      border: 2px solid rgba(255, 213, 65, 0.85);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      transform: translate3d(0, 0, 0);
+    }
+
+    #action-cluster {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      width: 210px;
+      height: 168px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(20, 15, 22, 0.64);
+      color: var(--bone);
+      border: 2px solid rgba(212, 162, 62, 0.62);
+      font: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .touch-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(90, 28, 36, 0.84);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    #btn-atk {
+      width: 72px;
+      height: 72px;
+      right: 4px;
+      bottom: 8px;
+      font-size: 13px;
+      border-color: rgba(223, 62, 35, 0.85);
+      background: rgba(84, 18, 26, 0.62);
+    }
+
+    #btn-dash {
+      width: 56px;
+      height: 56px;
+      right: 88px;
+      bottom: 6px;
+      border-color: rgba(32, 214, 199, 0.78);
+      color: #b7fff9;
+    }
+
+    #btn-bow {
+      width: 52px;
+      height: 52px;
+      right: 12px;
+      bottom: 92px;
+      border-color: rgba(228, 210, 170, 0.78);
+    }
+
+    #btn-fire {
+      width: 52px;
+      height: 52px;
+      right: 76px;
+      bottom: 76px;
+      border-color: rgba(250, 106, 10, 0.82);
+      color: #ffd0aa;
+    }
+
+    #btn-heal {
+      width: 48px;
+      height: 48px;
+      right: 148px;
+      bottom: 42px;
+      font-size: 10px;
+      border-color: rgba(156, 219, 67, 0.78);
+      color: #ddffb0;
+    }
+
+    #btn-use {
+      width: 48px;
+      height: 48px;
+      right: 132px;
+      bottom: 102px;
+      font-size: 10px;
+      border-color: rgba(255, 213, 65, 0.82);
+      color: #ffe999;
+    }
+
+    @media (orientation: portrait) {
+      body.is-mobile #rotate-hint:not(.dismissed) {
+        position: fixed;
+        top: max(46px, calc(env(safe-area-inset-top) + 38px));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 26;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(16, 12, 18, 0.92);
+        border: 1px solid var(--gold-dim);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 11px;
+        color: var(--bone);
+        white-space: nowrap;
+        pointer-events: auto;
+      }
+
+      #joy-base {
+        width: 104px;
+        height: 104px;
+        left: max(12px, env(safe-area-inset-left));
+        bottom: max(14px, env(safe-area-inset-bottom));
+      }
+
+      #joy-knob {
+        width: 42px;
+        height: 42px;
+      }
+
+      #action-cluster {
+        transform: scale(0.86);
+        transform-origin: bottom right;
+        right: max(10px, env(safe-area-inset-right));
+        bottom: max(12px, env(safe-area-inset-bottom));
+      }
+    }
+
+    #rotate-dismiss {
+      background: transparent;
+      border: none;
+      color: var(--gold);
+      font: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -174,8 +418,43 @@
     <button id="fs-btn" type="button">PANTALLA COMPLETA</button>
   </div>
 
+  <div id="rotate-hint">
+    <span>Girá el teléfono en horizontal para mejor vista</span>
+    <button id="rotate-dismiss" type="button" aria-label="Cerrar">×</button>
+  </div>
+
+  <div id="mobile-top-bar">
+    <button id="mbtn-codex" class="util-btn" type="button">MAPA</button>
+    <button id="mbtn-pause" class="util-btn" type="button">PAUSA</button>
+    <button id="mbtn-pad" class="util-btn active" type="button">PAD</button>
+    <button id="mbtn-fs" class="util-btn" type="button">FS</button>
+  </div>
+
+  <div id="touch-controls">
+    <div id="joy-base">
+      <div id="joy-knob"></div>
+    </div>
+    <div id="action-cluster">
+      <button id="btn-atk" class="touch-btn" type="button">ATK</button>
+      <button id="btn-dash" class="touch-btn" type="button">DASH</button>
+      <button id="btn-bow" class="touch-btn" type="button">ARCO</button>
+      <button id="btn-fire" class="touch-btn" type="button">FUEGO</button>
+      <button id="btn-heal" class="touch-btn" type="button">CURA</button>
+      <button id="btn-use" class="touch-btn" type="button">E</button>
+    </div>
+  </div>
+
   <script type="module">
-    import init from "./pkg/cathedral_of_flesh.js";
+    import init, { set_mobile_input } from "./pkg/cathedral_of_flesh.js";
+
+    const BTN_ATTACK = 1 << 0;
+    const BTN_DASH = 1 << 1;
+    const BTN_BOW = 1 << 2;
+    const BTN_FIRE = 1 << 3;
+    const BTN_INTERACT = 1 << 4;
+    const BTN_HEAL = 1 << 5;
+    const BTN_CODEX = 1 << 6;
+    const BTN_PAUSE = 1 << 7;
 
     const stage = document.getElementById("stage");
     const canvas = document.getElementById("cathedral-canvas");
@@ -184,21 +463,168 @@
     const spinner = document.getElementById("spinner");
     const errorMsg = document.getElementById("error-msg");
     const fsBtn = document.getElementById("fs-btn");
+    const rotateHint = document.getElementById("rotate-hint");
+    const rotateDismiss = document.getElementById("rotate-dismiss");
+    const joyBase = document.getElementById("joy-base");
+    const joyKnob = document.getElementById("joy-knob");
+    const padToggleBtn = document.getElementById("mbtn-pad");
+    const mfsBtn = document.getElementById("mbtn-fs");
 
-    // Disable browser context menu so Right-Click Bow works cleanly.
+    const isMobile =
+      window.matchMedia?.("(pointer: coarse)").matches ||
+      (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 900) ||
+      new URLSearchParams(window.location.search).has("touch");
+
+    if (isMobile) {
+      document.body.classList.add("is-mobile");
+    }
+
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-
-    // Keep keyboard focus on canvas when clicking inside the game stage.
     stage.addEventListener("mousedown", () => canvas.focus());
 
-    fsBtn.addEventListener("click", () => {
+    const toggleFullscreen = () => {
+      const target = document.documentElement;
       if (!document.fullscreenElement) {
-        stage.requestFullscreen?.().catch(() => {});
+        (target.requestFullscreen || stage.requestFullscreen)?.call(target)?.catch?.(() => {});
       } else {
         document.exitFullscreen?.().catch(() => {});
       }
       canvas.focus();
+    };
+
+    fsBtn.addEventListener("click", toggleFullscreen);
+    mfsBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      toggleFullscreen();
     });
+    rotateDismiss?.addEventListener("click", () => {
+      rotateHint.classList.add("dismissed");
+    });
+
+    let wasmReady = false;
+    let mx = 0;
+    let my = 0;
+    let heldButtons = 0;
+    const activeButtonPointers = new Map();
+
+    const pushInput = () => {
+      if (!wasmReady || !isMobile) return;
+      try {
+        set_mobile_input(true, mx, my, heldButtons);
+      } catch (_) {}
+    };
+
+    const resetTouchState = () => {
+      mx = 0;
+      my = 0;
+      heldButtons = 0;
+      activeButtonPointers.clear();
+      joyKnob.style.transform = "translate3d(0, 0, 0)";
+      document.querySelectorAll(".touch-btn.pressed").forEach((el) => el.classList.remove("pressed"));
+      pushInput();
+    };
+
+    if (isMobile) {
+      window.addEventListener("blur", resetTouchState);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) resetTouchState();
+      });
+
+      padToggleBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const hidden = document.body.classList.toggle("pad-hidden");
+        padToggleBtn.classList.toggle("active", !hidden);
+        if (hidden) resetTouchState();
+      });
+
+      // Virtual analog joystick with pointer capture.
+      let joyPointerId = null;
+      const updateJoy = (clientX, clientY) => {
+        const rect = joyBase.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        const nx = dx / maxR;
+        const ny = -dy / maxR; // +Y up in Bevy world
+        if (Math.hypot(nx, ny) < 0.12) {
+          mx = 0;
+          my = 0;
+        } else {
+          mx = nx;
+          my = ny;
+        }
+        pushInput();
+      };
+
+      joyBase.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (joyPointerId !== null) return;
+        joyPointerId = e.pointerId;
+        joyBase.setPointerCapture?.(e.pointerId);
+        updateJoy(e.clientX, e.clientY);
+      });
+      joyBase.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== joyPointerId) return;
+        e.preventDefault();
+        updateJoy(e.clientX, e.clientY);
+      });
+      const endJoy = (e) => {
+        if (e.pointerId !== joyPointerId) return;
+        joyPointerId = null;
+        mx = 0;
+        my = 0;
+        joyKnob.style.transform = "translate3d(0, 0, 0)";
+        pushInput();
+      };
+      joyBase.addEventListener("pointerup", endJoy);
+      joyBase.addEventListener("pointercancel", endJoy);
+
+      const bindBtn = (id, mask) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const recompute = () => {
+          let b = 0;
+          for (const m of activeButtonPointers.values()) b |= m;
+          heldButtons = b;
+          pushInput();
+        };
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.setPointerCapture?.(e.pointerId);
+          activeButtonPointers.set(e.pointerId, mask);
+          el.classList.add("pressed");
+          recompute();
+        });
+        const release = (e) => {
+          if (!activeButtonPointers.has(e.pointerId)) return;
+          activeButtonPointers.delete(e.pointerId);
+          el.classList.remove("pressed");
+          recompute();
+        };
+        el.addEventListener("pointerup", release);
+        el.addEventListener("pointercancel", release);
+      };
+
+      bindBtn("btn-atk", BTN_ATTACK);
+      bindBtn("btn-dash", BTN_DASH);
+      bindBtn("btn-bow", BTN_BOW);
+      bindBtn("btn-fire", BTN_FIRE);
+      bindBtn("btn-heal", BTN_HEAL);
+      bindBtn("btn-use", BTN_INTERACT);
+      bindBtn("mbtn-codex", BTN_CODEX);
+      bindBtn("mbtn-pause", BTN_PAUSE);
+    }
 
     const hideLoading = () => {
       loading.classList.add("hidden");
@@ -207,11 +633,14 @@
 
     try {
       await init();
+      wasmReady = true;
+      pushInput();
       hideLoading();
     } catch (err) {
       const msg = String(err?.message ?? err ?? "");
-      // Bevy/winit throws a sentinel exception to hand control back to the browser event loop.
       if (msg.includes("Using exceptions for control flow")) {
+        wasmReady = true;
+        pushInput();
         hideLoading();
       } else {
         console.error("Failed to start Cathedral of Flesh:", err);

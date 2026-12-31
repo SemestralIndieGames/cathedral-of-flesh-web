@@ -1,220 +1,229 @@
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Cathedral of Flesh</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cathedral of Flesh — Catedral de Carne</title>
+  <style>
+    :root {
+      --bg: #060608;
+      --panel: #100c12;
+      --gold: #d4a23e;
+      --gold-dim: #7a5c22;
+      --bone: #e4d2aa;
+      --muted: #8b8294;
+      --blood: #b82924;
+    }
 
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
-}
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-#canvas {
-	display: block;
-}
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 45%, #160d14 0%, var(--bg) 72%);
+      color: var(--bone);
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
 
-#canvas:focus {
-	outline: none;
-}
+    #stage {
+      position: relative;
+      width: min(96vw, 1280px, calc(88vh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: var(--bg);
+      border: 2px solid var(--gold-dim);
+      box-shadow: 0 0 36px rgba(0, 0, 0, 0.9), 0 0 18px rgba(184, 41, 36, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
+    #cathedral-canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
 
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
+    #loading {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, #1a0f16 0%, var(--bg) 80%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+      transition: opacity 0.35s ease;
+    }
 
-#status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
+    #loading.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
 
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
+    #loading h1 {
+      font-size: clamp(18px, 2.8vw, 30px);
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      text-shadow: 0 2px 10px rgba(184, 41, 36, 0.45);
+    }
 
-#status-splash.show-image--false {
-	display: none;
-}
+    #loading .subtitle {
+      font-size: clamp(11px, 1.4vw, 14px);
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
 
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid #281c26;
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
 
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
 
-#status-progress, #status-notice {
-	display: none;
-}
+    #error-msg {
+      color: #f06d5b;
+      font-size: 13px;
+      max-width: 520px;
+      display: none;
+    }
 
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
+    #bar {
+      margin-top: 10px;
+      width: min(96vw, 1280px, calc(88vh * 16 / 9));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 2px;
+    }
 
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
-<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<style>html,body,canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;}</style>
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
+    #bar .hint strong {
+      color: var(--bone);
+      font-weight: normal;
+    }
 
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
+    #fs-btn {
+      background: var(--panel);
+      color: var(--gold);
+      border: 1px solid var(--gold-dim);
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
 
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
+    #fs-btn:hover {
+      border-color: var(--gold);
+      background: #1d141c;
+    }
 
-		<script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5340488,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
+    #stage:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      max-height: none;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="cathedral-canvas" tabindex="0"></canvas>
+    <div id="loading">
+      <h1>CATHEDRAL OF FLESH</h1>
+      <div class="spinner" id="spinner"></div>
+      <div class="subtitle" id="status-text">Cargando catedral...</div>
+      <div id="error-msg"></div>
+    </div>
+  </div>
 
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
+  <div id="bar">
+    <div class="hint">
+      <strong>WASD</strong> Mover &nbsp;|&nbsp;
+      <strong>Click Izq / Espacio</strong> Espada &nbsp;|&nbsp;
+      <strong>Click Der / Q</strong> Arco &nbsp;|&nbsp;
+      <strong>Shift</strong> Dash &nbsp;|&nbsp;
+      <strong>E</strong> Interactuar &nbsp;|&nbsp;
+      <strong>I / Tab</strong> Códice &nbsp;|&nbsp;
+      <strong>Esc</strong> Pausa
+    </div>
+    <button id="fs-btn" type="button">PANTALLA COMPLETA</button>
+  </div>
 
-	let initializing = true;
-	let statusMode = '';
+  <script type="module">
+    import init from "./pkg/cathedral_of_flesh.js";
 
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("cathedral-canvas");
+    const loading = document.getElementById("loading");
+    const statusText = document.getElementById("status-text");
+    const spinner = document.getElementById("spinner");
+    const errorMsg = document.getElementById("error-msg");
+    const fsBtn = document.getElementById("fs-btn");
 
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
+    // Disable browser context menu so Right-Click Bow works cleanly.
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
+    // Keep keyboard focus on canvas when clicking inside the game stage.
+    stage.addEventListener("mousedown", () => canvas.focus());
 
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
+    fsBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        stage.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+      canvas.focus();
+    });
 
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
+    const hideLoading = () => {
+      loading.classList.add("hidden");
+      canvas.focus();
+    };
+
+    try {
+      await init();
+      hideLoading();
+    } catch (err) {
+      const msg = String(err?.message ?? err ?? "");
+      // Bevy/winit throws a sentinel exception to hand control back to the browser event loop.
+      if (msg.includes("Using exceptions for control flow")) {
+        hideLoading();
+      } else {
+        console.error("Failed to start Cathedral of Flesh:", err);
+        spinner.style.display = "none";
+        statusText.textContent = "Error al iniciar WebAssembly";
+        errorMsg.style.display = "block";
+        errorMsg.textContent =
+          "No se pudo cargar el juego en el navegador. Verifica que WebGL2 esté habilitado. (" +
+          msg +
+          ")";
+      }
+    }
+  </script>
+</body>
 </html>
-

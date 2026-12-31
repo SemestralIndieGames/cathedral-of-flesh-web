@@ -1139,10 +1139,10 @@ function __wbg_get_imports() {
         __wbg_pixelStorei_4e683538ee5a404b: function(arg0, arg1, arg2) {
             arg0.pixelStorei(arg1 >>> 0, arg2);
         },
-        __wbg_playMusic_40b60b1531fecf39: function(arg0, arg1, arg2, arg3) {
+        __wbg_playMusic_89dde2a0720c26b8: function(arg0, arg1, arg2, arg3) {
             window.__cathedralAudio.playMusic(getStringFromWasm0(arg0, arg1), arg2, arg3);
         },
-        __wbg_playSfx_b9793223cf7e865a: function(arg0, arg1, arg2, arg3) {
+        __wbg_playSfx_a4fef136826110ce: function(arg0, arg1, arg2, arg3) {
             window.__cathedralAudio.playSfx(getStringFromWasm0(arg0, arg1), arg2, arg3);
         },
         __wbg_play_3997a1be51d27925: function(arg0) {
@@ -1326,10 +1326,10 @@ function __wbg_get_imports() {
         __wbg_setItem_66fd7caf4baf860d: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             arg0.setItem(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
         }, arguments); },
-        __wbg_setMusicPitch_1cb629a7ab805c22: function(arg0) {
+        __wbg_setMusicPitch_9af24c11b66cd479: function(arg0) {
             window.__cathedralAudio.setMusicPitch(arg0);
         },
-        __wbg_setMusicVolume_ef091b13185ce27a: function(arg0) {
+        __wbg_setMusicVolume_f1c56987acc6cf9d: function(arg0) {
             window.__cathedralAudio.setMusicVolume(arg0);
         },
         __wbg_setPointerCapture_041109749f751c42: function() { return handleError(function (arg0, arg1) {
@@ -1458,7 +1458,7 @@ function __wbg_get_imports() {
         __wbg_stencilOpSeparate_c6a8b7ce8bb18b20: function(arg0, arg1, arg2, arg3, arg4) {
             arg0.stencilOpSeparate(arg1 >>> 0, arg2 >>> 0, arg3 >>> 0, arg4 >>> 0);
         },
-        __wbg_stopMusic_5437a65ec437e3f4: function() {
+        __wbg_stopMusic_b9cb5778cb793a04: function() {
             window.__cathedralAudio.stopMusic();
         },
         __wbg_stringify_ccda0a9728d9522a: function() { return handleError(function (arg0) {

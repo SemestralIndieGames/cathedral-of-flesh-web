@@ -1,9 +1,12 @@
 # Catedral de Carne (*Cathedral of Flesh*) — Web Build
 
-Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.3`** (Dark-fantasy Souls-lite Action RPG).
+Versión jugable en navegador (**Rust + Bevy 0.20.1**, WebAssembly / WebGL2) de **`v0.7.4`** (Dark-fantasy Souls-lite Action RPG).
 
 - **Jugar online:** https://semestralindiegames.github.io/cathedral-of-flesh-web/
 - **Probar controles táctiles en escritorio:** añadir `?touch` a la URL.
+
+### Novedades `v0.7.4` (corrección de animación de cofres e interactuables)
+- **Corregida la sincronización de clips de 1 frame:** `tick_sprite_animators` ahora siempre actualiza `sprite.texture_atlas.index` cuando cambia respecto al frame del clip, arreglando cofres al abrirse, puertas, trampas de pinchos, altares consagrados y transiciones inmediatas de animación (con cache-busting `?v=0.7.4`).
 
 ### Novedades `v0.7.3` (motor WebAudio nativo sin cortes ni repeticiones)
 - **Eliminado el bucle/corte de audio en web y móvil:** reemplazado `cpal`/`rodio` en `wasm32` (cuyos buffers de `46 ms` en el hilo principal se solapaban en eco permanente si un frame tardaba > `46 ms`) por un motor **WebAudio nativo** con reloj de hardware (`AudioBufferSourceNode` con `loop = true`).
